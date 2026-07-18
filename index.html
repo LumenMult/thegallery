@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Gallery</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+
+/* =========================================================================
+   HOW TO CUSTOMIZE THIS SITE (read me first!)
+   -------------------------------------------------------------------------
+   1) IMAGES: scroll down to the "GALLERY DATA" section inside the <script>
+      at the bottom of this file. Each entry looks like:
+        { src: "...", title: "...", author: "...", year: "...", desc: "..." }
+      Replace "src" with your own image URL or a local path like
+      "images/my-photo.jpg" (put your images in a folder next to this file).
+
+   2) MUSIC: near the bottom of the <body>, find the <audio id="ambientAudio">
+      tag. It currently points to placeholder file names:
+        assets/track1.mp3   ("The Kill 2" — Lex Armani)
+        assets/track2.mp3   ("Misery" — Pupsises)
+      Create an "assets" folder next to this file and drop your own mp3s in,
+      named exactly that (or edit the <source> tags to match your filenames).
+      I can't legally embed copyrighted commercial songs directly, so these
+      are silent placeholders until you add real audio files.
+
+   3) COLORS: search for "THEME COLORS" below to tweak the light/dark palette.
+
+   4) LANGUAGES in the header: search for "LANGUAGE CYCLE" in the JS to edit
+      the welcome-message list/order.
+
+   5) VISIT COUNTER: search for "VISIT COUNTER" in the JS. It uses a free
+      public counting service (CountAPI) so the number is shared across every
+      visitor once you publish the site, not just your own browser. Before
+      you publish, change the "counterKey" value to something unique to you
+      (like "yourname-lumen-gallery-2026") — this service uses one shared
+      pool of keys for everyone, so a generic key could collide with someone
+      else's counter. If the API is ever unreachable, it quietly falls back
+      to a local, browser-only count so the number never looks broken.
+   ========================================================================= */
+
+  /* ---------------- THEME COLORS ---------------- */
+  :root{
+    --font-display: Georgia, 'Times New Roman', serif;
+    --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+    /* LIGHT MODE — cream / near-yellow orange, with pale red oil accents */
+    --bg-base: #f7ecd8;
+    --bg-base-2: #f2e0bd;
+    --oil-red: rgba(196, 74, 68, 0.55);
+    --oil-red-2: rgba(214, 120, 100, 0.45);
+    --ink: #2b2016;
+    --ink-soft: #5c4c3a;
+    --card-bg: rgba(255, 250, 238, 0.7);
+    --card-border: rgba(43, 32, 22, 0.14);
+    --accent: #b8402f;
+    --accent-soft: rgba(184, 64, 47, 0.15);
+  }
+
+  [data-theme="dark"]{
+    /* DARK MODE — cyberpunk deep blue with very dark red oil accents */
+    --bg-base: #060a16;
+    --bg-base-2: #0b1330;
+    --oil-red: rgba(90, 8, 14, 0.65);
+    --oil-red-2: rgba(60, 5, 20, 0.55);
+    --ink: #e7ecff;
+    --ink-soft: #9aa4d1;
+    --card-bg: rgba(15, 20, 45, 0.65);
+    --card-border: rgba(140, 160, 255, 0.18);
+    --accent: #ff2b4a;
+    --accent-soft: rgba(255, 43, 74, 0.15);
+  }
+
+  *{ box-sizing: border-box; }
+
+  html{ scroll-behavior: smooth; }
+
+  body{
+    margin: 0;
+    font-family: var(--font-body);
+    color: var(--ink);
+    background: var(--bg-base);
+    overflow-x: hidden;
+    transition: background 0.6s ease, color 0.6s ease;
+  }
+
+  /* ---------------- OIL & WATER BACKGROUND ----------------
+     Two solid, clearly separated fields — the "water" color sits in the
+     top-left corner, the "oil" color sits in the bottom-right corner, and
+     they only fade into one another in a narrow band across the middle
+     (running top-left to bottom-right). A few small droplets of each color
+     drift into the other's territory near that middle seam, like oil
+     droplets sitting in water. Nothing washes the whole page into one mix. */
+  .oil-water{
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    background: linear-gradient(135deg,
+      var(--bg-base)   0%,
+      var(--bg-base)   38%,
+      var(--oil-red-2) 50%,
+      var(--oil-red)   62%,
+      var(--oil-red)   100%
+    );
+  }
+
+  .blob{
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(30px);
+    opacity: 0.75;
+    will-change: transform;
+  }
+
+  /* droplets of "water" color, sitting inside the oil corner */
+  .blob.water{ background: var(--bg-base); }
+  /* droplets of "oil" color, sitting inside the water corner */
+  .blob.oil{ background: var(--oil-red); }
+  .blob.oil2{ background: var(--oil-red-2); }
+
+  /* keep every droplet clustered near the diagonal seam so the corners
+     themselves stay pure and only the middle shows any mixing */
+  .b1{ width: 9vw;  height: 9vw;  top: 42%; left: 30%; animation: driftA 26s ease-in-out infinite; }
+  .b2{ width: 6vw;  height: 6vw;  top: 55%; left: 62%; animation: driftB 32s ease-in-out infinite; }
+  .b3{ width: 12vw; height: 12vw; top: 30%; left: 46%; animation: driftA 22s ease-in-out infinite reverse; }
+  .b4{ width: 7vw;  height: 7vw;  top: 60%; left: 40%; animation: driftC 30s ease-in-out infinite; }
+  .b5{ width: 5vw;  height: 5vw;  top: 48%; left: 55%; animation: driftB 36s ease-in-out infinite reverse; }
+  .b6{ width: 8vw;  height: 8vw;  top: 38%; left: 58%; animation: driftC 20s ease-in-out infinite; }
+
+  @keyframes driftA{
+    0%   { transform: translate(0, 0) scale(1); }
+    50%  { transform: translate(3vw, 3vh) scale(1.15); }
+    100% { transform: translate(0, 0) scale(1); }
+  }
+  @keyframes driftB{
+    0%   { transform: translate(0, 0) scale(1); }
+    50%  { transform: translate(-3vw, 2vh) scale(0.9); }
+    100% { transform: translate(0, 0) scale(1); }
+  }
+  @keyframes driftC{
+    0%   { transform: translate(0, 0) scale(1); }
+    50%  { transform: translate(2vw, -3vh) scale(1.2); }
+    100% { transform: translate(0, 0) scale(1); }
+  }
+
+  /* ---------------- HEADER ---------------- */
+  header{
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 28px 32px;
+    transition: transform 0.5s cubic-bezier(0.6,0,0.2,1), opacity 0.5s ease;
+  }
+  header.hidden{ transform: translateY(-120%); opacity: 0; }
+
+  .welcome-wrap{
+    text-align: center;
+    pointer-events: none;
+  }
+  #welcomeText{
+    font-family: var(--font-display);
+    font-size: clamp(28px, 5vw, 52px);
+    font-weight: 400;
+    letter-spacing: 0.02em;
+    display: inline-block;
+    transition: opacity 0.5s ease, transform 0.5s ease;
+  }
+  #welcomeText.fade{ opacity: 0; transform: translateY(8px); }
+
+  /* settings button, top right, wiggly */
+  .settings-btn{
+    position: fixed;
+    top: 26px; right: 30px;
+    z-index: 110;
+    width: 52px; height: 52px;
+    border-radius: 50%;
+    border: 1px solid var(--card-border);
+    background: var(--card-bg);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    animation: wiggle 4.5s ease-in-out infinite;
+    transition: background 0.4s ease, border-color 0.4s ease, transform 0.5s cubic-bezier(0.6,0,0.2,1), opacity 0.5s ease;
+  }
+  .settings-btn.hidden{ transform: translateY(-160%); opacity: 0; pointer-events: none; }
+  .settings-btn:hover{ animation: wiggleFast 0.6s ease-in-out infinite; }
+  .settings-btn svg{ width: 24px; height: 24px; stroke: var(--ink); transition: stroke 0.4s ease, transform 0.4s ease; }
+  .settings-btn.spin svg{ transform: rotate(120deg); }
+
+  @keyframes wiggle{
+    0%, 92%, 100% { transform: rotate(0deg); }
+    93% { transform: rotate(-8deg); }
+    95% { transform: rotate(7deg); }
+    97% { transform: rotate(-5deg); }
+    99% { transform: rotate(3deg); }
+  }
+  @keyframes wiggleFast{
+    0%, 100% { transform: rotate(0deg) scale(1.05); }
+    25% { transform: rotate(-12deg) scale(1.05); }
+    50% { transform: rotate(10deg) scale(1.05); }
+    75% { transform: rotate(-8deg) scale(1.05); }
+  }
+
+  /* ---------------- MAIN / GALLERY ---------------- */
+  main{
+    padding: 160px 6vw 120px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  .section-label{
+    font-family: var(--font-display);
+    font-size: 15px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin-bottom: 40px;
+    text-align: center;
+  }
+
+  /* one picture per horizontal line, centered, stacked vertically */
+  .gallery{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 56px;
+  }
+
+  .gallery-item{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: min(560px, 90vw);
+  }
+
+  .frame{
+    position: relative;
+    border-radius: 14px;
+    overflow: hidden;
+    width: 100%;
+    aspect-ratio: 16 / 9; /* youtube-thumbnail-ish proportions */
+    cursor: pointer;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    opacity: 0;
+    transform: translateY(40px) rotate(-3deg);
+    transition: transform 0.7s cubic-bezier(0.2,0.8,0.2,1), opacity 0.7s ease, box-shadow 0.4s ease;
+  }
+  .frame.in-view{
+    opacity: 1;
+    transform: translateY(0) rotate(0deg);
+  }
+  .frame img{
+    width: 100%; height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.6s cubic-bezier(0.2,0.8,0.2,1), filter 0.6s ease;
+  }
+  .frame:hover img{
+    transform: scale(1.12) rotate(1deg);
+    filter: saturate(1.2);
+  }
+  .frame:hover{
+    box-shadow: 0 18px 40px rgba(0,0,0,0.25);
+  }
+
+  /* title sits BELOW the frame, outside it, so the hover zoom never touches it */
+  .frame-title{
+    margin-top: 14px;
+    font-family: var(--font-display);
+    font-size: 18px;
+    text-align: center;
+    color: var(--ink);
+  }
+
+  /* ---------------- LIGHTBOX ---------------- */
+  .lightbox{
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    background: rgba(10, 8, 6, 0.75);
+    backdrop-filter: blur(10px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+  }
+  [data-theme="dark"] .lightbox{ background: rgba(2, 4, 12, 0.85); }
+  .lightbox.open{ opacity: 1; pointer-events: all; }
+
+  .lightbox-inner{
+    display: flex;
+    width: min(880px, 90vw);
+    height: min(680px, 90vh);
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 18px;
+    overflow: hidden;
+    transform: scale(0.9);
+    transition: transform 0.45s cubic-bezier(0.2,0.8,0.2,1);
+  }
+  .lightbox.open .lightbox-inner{ transform: scale(1); }
+
+  /* image side is narrower and taller (portrait-leaning) rather than a wide
+     landscape crop, so the picture reads bigger and more vertical */
+  .lightbox-img{
+    flex: 0 0 46%;
+    background: #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .lightbox-img img{
+    width: 100%; height: 100%;
+    object-fit: cover;
+    animation: revealIn 0.5s ease;
+  }
+  @keyframes revealIn{
+    from{ opacity: 0; transform: scale(1.04); }
+    to{ opacity: 1; transform: scale(1); }
+  }
+
+  .lightbox-info{
+    flex: 1;
+    padding: 40px 34px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 14px;
+  }
+  .lightbox-info h2{
+    font-family: var(--font-display);
+    font-size: 30px;
+    margin: 0;
+  }
+  .lightbox-info .author{
+    font-size: 15px;
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .lightbox-info .year{
+    font-size: 13px;
+    color: var(--ink-soft);
+    letter-spacing: 0.05em;
+  }
+  .lightbox-info p{
+    font-size: 15px;
+    line-height: 1.65;
+    color: var(--ink-soft);
+  }
+
+  .lightbox-close{
+    position: absolute;
+    top: 22px; right: 26px;
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    border: 1px solid var(--card-border);
+    background: var(--card-bg);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .lightbox-close svg{ width: 18px; height: 18px; stroke: var(--ink); }
+
+  @media (max-width: 720px){
+    .lightbox-inner{ flex-direction: column; overflow-y: auto; }
+    .lightbox-img{ aspect-ratio: 4/3; }
+  }
+
+  /* ---------------- VISIT COUNTER (left side) ---------------- */
+  .visits-counter{
+    position: fixed;
+    left: 26px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 90;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    pointer-events: none;
+  }
+  .visits-number{
+    font-family: 'Bebas Neue', var(--font-display);
+    font-size: clamp(40px, 6vw, 68px);
+    line-height: 1;
+    letter-spacing: 0.02em;
+    color: var(--accent);
+  }
+  .visits-label{
+    font-size: 12px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+  @media (max-width: 900px){
+    .visits-counter{ display: none; } /* keeps small screens uncluttered */
+  }
+
+  /* ---------------- AUDIO PLAYER (bottom left) ---------------- */
+  .player{
+    position: fixed;
+    left: 22px; bottom: 22px;
+    z-index: 150;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    backdrop-filter: blur(8px);
+    box-shadow: 0 10px 24px rgba(0,0,0,0.15);
+  }
+  .player button{
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .player button svg{ width: 14px; height: 14px; fill: #fff; }
+  .player .track-name{
+    font-size: 12px;
+    color: var(--ink-soft);
+    max-width: 110px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .player input[type="range"]{
+    width: 70px;
+    accent-color: var(--accent);
+  }
+
+  ::selection{ background: var(--accent-soft); }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<!-- diagonal oil-and-water animated background -->
+<div class="oil-water" aria-hidden="true">
+  <div class="blob water b1"></div>
+  <div class="blob oil b2"></div>
+  <div class="blob water b3"></div>
+  <div class="blob oil2 b4"></div>
+  <div class="blob water b5"></div>
+  <div class="blob oil b6"></div>
+</div>
+
+<header id="siteHeader">
+  <div class="welcome-wrap">
+    <span id="welcomeText">Welcome</span>
+  </div>
+</header>
+
+<!-- live visit counter, see "VISIT COUNTER" note near top of file -->
+<div class="visits-counter" id="visitsCounter" aria-live="polite">
+  <span class="visits-number" id="visitsNumber">—</span>
+  <span class="visits-label">Number of visits</span>
+</div>
+
+<button class="settings-btn" id="settingsBtn" aria-label="Toggle light and dark mode">
+  <svg id="settingsIcon" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="4"></circle>
+    <line x1="12" y1="2" x2="12" y2="5"></line>
+    <line x1="12" y1="19" x2="12" y2="22"></line>
+    <line x1="4.2" y1="4.2" x2="6.3" y2="6.3"></line>
+    <line x1="17.7" y1="17.7" x2="19.8" y2="19.8"></line>
+    <line x1="2" y1="12" x2="5" y2="12"></line>
+    <line x1="19" y1="12" x2="22" y2="12"></line>
+    <line x1="4.2" y1="19.8" x2="6.3" y2="17.7"></line>
+    <line x1="17.7" y1="6.3" x2="19.8" y2="4.2"></line>
+  </svg>
+</button>
+
+<main>
+  <p class="section-label">The collection</p>
+  <div class="gallery" id="gallery"><!-- images injected by JS, see GALLERY DATA below --></div>
+</main>
+
+<!-- LIGHTBOX -->
+<div class="lightbox" id="lightbox">
+  <div class="lightbox-inner">
+    <button class="lightbox-close" id="lightboxClose" aria-label="Close">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><line x1="4" y1="4" x2="20" y2="20"></line><line x1="20" y1="4" x2="4" y2="20"></line></svg>
+    </button>
+    <div class="lightbox-img"><img id="lightboxImg" src="" alt=""></div>
+    <div class="lightbox-info">
+      <h2 id="lightboxTitle"></h2>
+      <span class="author" id="lightboxAuthor"></span>
+      <span class="year" id="lightboxYear"></span>
+      <p id="lightboxDesc"></p>
+    </div>
+  </div>
+</div>
+
+
+<!-- background music player, see "MUSIC" note near top of file -->
+<div class="player" id="player">
+  <button id="prevBtn" aria-label="Previous track">
+    <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM20 6v12l-10-6z"></path></svg>
+  </button>
+  <button id="playPauseBtn" aria-label="Play or pause">►</button>
+  <button id="nextBtn" aria-label="Next track">
+    <svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM4 6l10 6-10 6z"></path></svg>
+  </button>
+  <span class="track-name" id="audioTitle">—</span>
+  <audio id="bgAudio"></audio>
+</div>
+
+<script>
+  // Add as many songs as you want here
+  const playlist = [
+    { title: "Honey Jam", src: "songs/massobeats - honey jam (freetouse.com).mp3" },
+    { title: "Lukrembo - Jay", src: "songs/Lukrembo - Jay (freetouse.com).mp3" },
+    { title: "Filo Starquez - Park Vibes", src:"songs/Filo Starquez - Park Vibes (freetouse.com).mp3" },
+    { title: "Daydream", src: "songs/massobeats - daydream (freetouse.com).mp3" }
+
+  ];
+
+  let currentIndex = 0;
+
+  const bgAudio = document.getElementById('bgAudio');
+  const audioTitle = document.getElementById('audioTitle');
+  const playPauseBtn = document.getElementById('playPauseBtn');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+
+  function loadSong(index, autoplay = true) {
+    currentIndex = (index + playlist.length) % playlist.length; // wraps around
+    const song = playlist[currentIndex];
+    bgAudio.src = song.src;
+    audioTitle.textContent = song.title;
+
+    if (autoplay) {
+      bgAudio.play();
+      playPauseBtn.textContent = '❚❚';
+    } else {
+      playPauseBtn.textContent = '►';
+    }
+  }
+
+  playPauseBtn.addEventListener('click', () => {
+    if (bgAudio.paused) {
+      bgAudio.play();
+      playPauseBtn.textContent = '❚❚';
+    } else {
+      bgAudio.pause();
+      playPauseBtn.textContent = '►';
+    }
+  });
+
+  nextBtn.addEventListener('click', () => {
+    loadSong(currentIndex + 1);
+  });
+
+  prevBtn.addEventListener('click', () => {
+    loadSong(currentIndex - 1);
+  });
+
+  // When a song ends, automatically play the next one
+  bgAudio.addEventListener('ended', () => {
+    loadSong(currentIndex + 1);
+  });
+
+ function startOnFirstInteraction() {
+  loadSong(0, true); // starts playing
+  document.removeEventListener('click', startOnFirstInteraction);
+  document.removeEventListener('keydown', startOnFirstInteraction);
+  document.removeEventListener('touchstart', startOnFirstInteraction);
+}
+
+document.addEventListener('click', startOnFirstInteraction);
+document.addEventListener('keydown', startOnFirstInteraction);
+document.addEventListener('touchstart', startOnFirstInteraction);
+/* =========================================================================
+   GALLERY DATA — replace "src" with your own images, edit freely.
+   ========================================================================= */
+const galleryData = [
+   { src:"images/guts.jpg", title:"Guts",  desc:"Quick sketch, didnt follow any specific rules." },
+  { src:"images/girl.jpg", title:"La Fille Dans La Forêt",    desc:"First painting, didn't understand Acrylic at that time." },
+  { src:"images/aot1.jpg", title:"AOT Drawing no. 1",   desc:"Drawn from two separate panels of the original manga, i did enjoy this one." },
+  { src:"images/aot2.jpg", title:"AOT Drawing no. 2",        desc:"Not particularly fond of this one." },
+  { src:"images/dexter.jpg", title:"Brian Moser",      desc:"The Bay Harbour Butcher's brother, aka The Ice Truck Killer. ( go watch dexter i'm not putting his biography here)" },
+  { src:"images/giorno.jpg", title:"The Golden Wind",    desc:"Giorno Giovanna, italian mafia boss and stand user, third in the series to unlock requiem." },
+  { src:"images/koichi.jpg", title:"Hirose Koichi",    desc:"The most reliable guy you can find. (according to Jotaro)" },
+  { src:"images/rohan.jpg", title:"Kishibe Rohan",    desc:"A mangaka inside a manga, also enjoys 'Le Louvre'." },
+  { src:"images/idk.jpg", title:"??????",    desc:"I had nothing to do." },
+  { src:"images/larp.jpg", title:"' Jane! You're early...'",    desc:"Something about 'larping', but just this once." },
+];
+
+/* =========================================================================
+   BUILD GALLERY
+   ========================================================================= */
+const galleryEl = document.getElementById("gallery");
+galleryData.forEach((item, i) => {
+  const wrapper = document.createElement("div");
+  wrapper.className = "gallery-item";
+
+  const frame = document.createElement("div");
+  frame.className = "frame";
+  frame.style.transitionDelay = (i % 6) * 0.05 + "s";
+  frame.innerHTML = `<img src="${item.src}" alt="${item.title}" loading="lazy">`;
+  frame.addEventListener("click", () => openLightbox(item));
+
+  const title = document.createElement("div");
+  title.className = "frame-title";
+  title.textContent = item.title;
+
+  wrapper.appendChild(frame);
+  wrapper.appendChild(title);
+  galleryEl.appendChild(wrapper);
+});
+
+/* reveal-on-scroll with a slight rotation settle */
+const frames = document.querySelectorAll(".frame");
+const io = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) entry.target.classList.add("in-view");
+  });
+}, { threshold: 0.15 });
+frames.forEach(f => io.observe(f));
+
+/* subtle continuous rotation tied to scroll position (top-left -> bottom-right
+   diagonal feel, applied as a gentle rotate rather than plain vertical motion) */
+let ticking = false;
+window.addEventListener("scroll", () => {
+  if (!ticking){
+    window.requestAnimationFrame(() => {
+      const scrollY = window.scrollY;
+      frames.forEach((f, i) => {
+        const rect = f.getBoundingClientRect();
+        const centerOffset = (rect.top + rect.height/2 - window.innerHeight/2) / window.innerHeight;
+        const rotation = centerOffset * 6; // degrees
+        if (f.classList.contains("in-view")){
+          f.style.transform = `translateY(0) rotate(${rotation.toFixed(2)}deg)`;
+        }
+      });
+      ticking = false;
+    });
+    ticking = true;
+  }
+});
+
+/* =========================================================================
+   LIGHTBOX LOGIC
+   ========================================================================= */
+const lightbox = document.getElementById("lightbox");
+const lightboxImg = document.getElementById("lightboxImg");
+const lightboxTitle = document.getElementById("lightboxTitle");
+const lightboxAuthor = document.getElementById("lightboxAuthor");
+const lightboxYear = document.getElementById("lightboxYear");
+const lightboxDesc = document.getElementById("lightboxDesc");
+
+function openLightbox(item){
+  lightboxImg.src = item.src;
+  lightboxImg.alt = item.title;
+  lightboxTitle.textContent = item.title;
+  lightboxAuthor.textContent = item.author;
+  lightboxYear.textContent = item.year;
+  lightboxDesc.textContent = item.desc;
+  lightbox.classList.add("open");
+  document.body.style.overflow = "hidden";
+}
+function closeLightbox(){
+  lightbox.classList.remove("open");
+  document.body.style.overflow = "";
+}
+document.getElementById("lightboxClose").addEventListener("click", closeLightbox);
+lightbox.addEventListener("click", (e) => { if (e.target === lightbox) closeLightbox(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeLightbox(); });
+
+/* =========================================================================
+   HEADER — LANGUAGE CYCLE + hide on scroll down / show on scroll up
+   ========================================================================= */
+const welcomeWords = [
+  "Welcome",       // English
+  "Bienvenue",     // French
+  "Willkommen",    // German
+  "Bienvenido",    // Spanish
+  "ようこそ",        // Japanese
+  "Benvenuto",     // Italian
+];
+let wordIndex = 0;
+const welcomeEl = document.getElementById("welcomeText");
+setInterval(() => {
+  welcomeEl.classList.add("fade");
+  setTimeout(() => {
+    wordIndex = (wordIndex + 1) % welcomeWords.length;
+    welcomeEl.textContent = welcomeWords[wordIndex];
+    welcomeEl.classList.remove("fade");
+  }, 500);
+}, 2600);
+
+const headerEl = document.getElementById("siteHeader");
+const settingsBtnForScroll = document.getElementById("settingsBtn");
+let lastScrollY = window.scrollY;
+window.addEventListener("scroll", () => {
+  const currentY = window.scrollY;
+  if (currentY > lastScrollY && currentY > 80){
+    headerEl.classList.add("hidden");
+    settingsBtnForScroll.classList.add("hidden");
+  } else {
+    headerEl.classList.remove("hidden");
+    settingsBtnForScroll.classList.remove("hidden");
+  }
+  lastScrollY = currentY;
+});
+
+/* =========================================================================
+   SETTINGS BUTTON — light / dark toggle
+   ========================================================================= */
+const settingsBtn = document.getElementById("settingsBtn");
+settingsBtn.addEventListener("click", () => {
+  settingsBtn.classList.add("spin");
+  const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+  document.documentElement.setAttribute("data-theme", isDark ? "light" : "dark");
+  setTimeout(() => settingsBtn.classList.remove("spin"), 400);
+});
+
+/* =========================================================================
+   VISIT COUNTER — counts every page load, shared across all visitors.
+   Change "counterKey" to something unique to your site before publishing
+   (e.g. "yourname-the-gallery-2026") to avoid colliding with someone
+   else's counter, since this free service shares one namespace of keys.
+   ========================================================================= */
+const counterKey = "the-gallery-demo-please";
+const visitsNumberEl = document.getElementById("visitsNumber");
+
+function animateCount(target){
+  const start = 0;
+  const duration = 900;
+  const startTime = performance.now();
+  function step(now){
+    const progress = Math.min((now - startTime) / duration, 1);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    visitsNumberEl.textContent = Math.round(start + (target - start) * eased).toLocaleString();
+    if (progress < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+function useLocalFallbackCount(){
+  const stored = parseInt(localStorage.getItem("lumen_local_visits") || "0", 10);
+  const next = stored + 1;
+  localStorage.setItem("lumen_local_visits", String(next));
+  animateCount(next);
+}
+
+fetch(`https://countapi.mileshilliard.com/api/v1/hit/${encodeURIComponent(counterKey)}`)
+  .then(res => {
+    if (!res.ok) throw new Error("counter service unavailable");
+    return res.json();
+  })
+  .then(data => {
+    const value = parseInt(data.value, 10);
+    if (Number.isFinite(value)) animateCount(value);
+    else useLocalFallbackCount();
+  })
+  .catch(() => {
+    /* API unreachable (offline, service down, etc.) — fall back to a
+       browser-local count so the counter never looks broken. This won't
+       match other visitors' browsers, but it keeps the UI functional. */
+    useLocalFallbackCount();
+  });
+
+</script>
+</body>
+</html>
